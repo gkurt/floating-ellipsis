@@ -1,3 +1,7 @@
+## floating-ellipsis@1.4.0
+
+### `<Elided>` takes its text as children, inline elements and icons kept
+
 ## floating-ellipsis@1.3.0
 
 ### A tip waits for the pointer to rest, and can open only near an ellipsis
