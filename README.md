@@ -497,6 +497,17 @@ shows once the page has hydrated:
 <Elided text={post} lines={3} suffix={<button onClick={() => setOpen(true)}>Read more</button>} showSuffix="truncated" />
 ```
 
+`<Elided>` also takes its text as children, with inline elements, icons as
+units, and highlights kept around whatever part shows. The children render
+through a portal, so they show once the page has hydrated, and their copies in
+the line have no listeners:
+
+```jsx
+<Elided>
+  <ModelIcon /> <code>{name}</code> <span className="muted">{route}</span>
+</Elided>
+```
+
 React and React DOM (18+) are optional peer dependencies. In virtual lists, either recycle
 instances with `update({ text })` or mount one per row; both cost the same.
 

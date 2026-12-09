@@ -631,7 +631,11 @@ space) does.
 Options are compared by value, so inline arrays and patterns don't
 re-truncate on every render, and keys left out go back to their defaults. A
 `snap` made inline is new each time and does re-truncate. The instance owns the
-element's content, so text rendered as children would fight it. With
+element's content, so text rendered as children would fight it: `<Elided>`
+renders its children through a portal into a detached span instead, and hands
+the instance a copy of that span's content as the `text` node, again each time
+a MutationObserver sees the content change, before paint. The copy keeps the
+markup and loses the listeners, as markup in the line always does. With
 `useElide`, `v-elide` or the Svelte action, server-render the text yourself
 with `data-elide-fallback`; the instance takes the element over when it mounts
 and marks it `data-elide`, which turns the fallback off. `elideOf(el)` from

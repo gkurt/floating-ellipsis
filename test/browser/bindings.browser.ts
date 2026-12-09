@@ -1,4 +1,4 @@
-import { type Ref, createElement, createRef, useEffect, useState } from 'react';
+import { type Ref, Fragment, createElement, createRef, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { type Root, createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -183,6 +183,38 @@ describe('React', () => {
     render('More', 'truncated', 'Short');
     await frames();
     expect(button()!.getClientRects()).toHaveLength(0);
+  });
+
+  it('Elided takes children as its text, markup and icons kept, and reads them again as they change', async () => {
+    const { root, container } = mount();
+    const render = (name: string) =>
+      flushSync(() =>
+        root.render(
+          createElement(Elided, {
+            className: 'rich',
+            style: { width: 120 },
+            children: createElement(
+              Fragment,
+              null,
+              createElement('svg', { 'aria-label': 'Model', width: 12, height: 12 }),
+              ' ',
+              createElement('code', null, name),
+              createElement('em', null, ' route'),
+            ),
+          }),
+        ),
+      );
+    render('anthropic/claude-sonnet-5-5');
+    await frames();
+    const el = container.querySelector<HTMLElement>('.rich')!;
+    expect(el.hasAttribute('data-truncated')).toBe(true);
+    expect(el.querySelector('[data-fp-text] code')).not.toBeNull();
+    expect(el.querySelector('[data-fp-unit]')).not.toBeNull();
+    expect(el.getBoundingClientRect().width).toBeLessThanOrEqual(120.5);
+    render('a');
+    await frames();
+    expect(el.hasAttribute('data-truncated')).toBe(false);
+    expect(el.querySelector('[data-fp-text] code')?.textContent).toBe('a');
   });
 
   it('Elided takes a string suffix, and hydrates a node suffix without a mismatch', async () => {
