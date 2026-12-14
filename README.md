@@ -62,7 +62,7 @@ block, or a flex or grid item with `min-width: 0`. For one sized by its text
 | `position`    | `'end'`         | A share of the text: `'start'`, `'middle'`, `'end'` or 0 to 1. Or a place along the line: `'50%'`, `'120px'`, `'8em'`. An array for several.                                           |
 | `keep`        | `null`          | Parts that stay visible: a string, a RegExp, `{ start, end }`, or an array. The object forms take `class` to highlight them, `context` for words around them (or `{ before, after }`). |
 | `ellipsis`    | `'…'`           | A string (each character is a mark; `'[…]'` is one), `'auto'`, or drawn marks: `{ shape: 'dot' \| 'bullet' \| 'ring' \| 'square', count?, size?, spacing?, like?, align?, cells? }`.   |
-| `fade`        | `null`          | `fade(length)` from `floating-ellipsis/fade`: the text fades into each cut over `length` instead of an ellipsis. See [Fades](#fades).                                                  |
+| `fade`        | `null`          | `fade()` from `floating-ellipsis/fade`: no ellipsis; the text either side of each cut meets, faded. See [Fades](#fades).                                                               |
 | `gap`         | `'dots'`        | Ink gap beside the ellipsis: `'dots'` (its own dot spacing), `'natural'`, `'none'`, px, or a CSS length.                                                                               |
 | `justify`     | `'dots'`        | Where leftover room goes so lines end flush: `'dots'` (all gaps equal), `'ellipsis'` (the two outer gaps), `'spread'` (letter-spacing), or `false`.                                    |
 | `repeat`      | `false`         | Fill leftover room with more marks: this share (0 to 1) of as many as fit at their own spacing. `1` adds one wherever it fits; `false` adds none.                                      |
@@ -120,15 +120,18 @@ from its `•`.
 ```js
 import { fade } from 'floating-ellipsis/fade';
 
-elide(el, { fade: fade('2em') }); // the text fades out at the end of the line
-elide(el, { position: 'middle', fade: fade('1.5em') }); // out before the cut, and in after it
+elide(el, { fade: fade() }); // the text fades out at the end of the line
+elide(el, { position: 'middle', fade: fade() }); // the letters either side of the cut fade into each other
+elide(el, { fade: fade('2em') }); // each side fades over 2em
 ```
 
-`fade` replaces the ellipsis: the text before each cut fades out over the
-length (px or a CSS length), and the text after it fades in. A cut inside the
-text leaves room for two of the font's `…` between the fades (unless `gap` is
-set otherwise); one at either end stays close to the text. The fade is a CSS mask on the text, so it works over any background, highlights and
-images included. `<elide-text>` takes it as `fade="2em"`.
+`fade` replaces the ellipsis, and a cut takes no room: the text before it
+fades out and the text after it fades in, meeting where the hidden text was.
+Each side fades over the width of the font's `…` (or the length given), so a
+cut inside the text is faded two ellipses wide. `gap` doesn't apply, and
+`justify` only spreads the letters (`'spread'`). The fade is a CSS mask on the
+text, so it works over any background, highlights and images included.
+`<elide-text>` takes it as `fade` or `fade="2em"`.
 
 ### Quotations, Chinese and Japanese
 

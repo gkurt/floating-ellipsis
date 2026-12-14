@@ -5,6 +5,7 @@ import { tooltip } from '#src/tooltip.ts';
 import { transitions } from '#src/transitions.ts';
 import {
   calm,
+  fadeRows,
   inputFields,
   inputNote,
   listRows,
@@ -212,4 +213,21 @@ import { $ } from './ui.ts';
   }
   setCode('shortCode', "shorten: [{ match: «'Wednesday'», to: [«'Wed'», «'W'»] }, { match: «' 2026'», to: «''» }]");
   stage(box, [0.4, 0.85]);
+}
+
+// ---------------------------------------------------------------------------
+// 10 Fade out instead of dotting
+
+{
+  const box = $('#fadeBox');
+  for (const { label, text, baseline, options } of fadeRows) {
+    const row = el('div', `labeled-row${baseline ? ' baseline' : ''}`, `<code>${label}</code>`);
+    const line = el('p', 'line', text);
+    if (options.lines !== undefined) line.classList.add('wraps');
+    row.append(line);
+    box.insertBefore(row, $('.handle', box));
+    elide(line, options);
+  }
+  setCode('fadeCode', "elide(el, { position: «'middle'», fade: fade() }) // or fade(«'2em'»)");
+  stage(box, [0.4, 0.9]);
 }

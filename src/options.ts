@@ -49,12 +49,12 @@ export interface ElideOptions {
    */
   ellipsis?: EllipsisStyle;
   /**
-   * Fade the text into each cut instead of drawing an ellipsis: `fade(length)`
-   * from `floating-ellipsis/fade`. What shows before a cut fades out over
-   * that length, and what shows after it fades in. `ellipsis` is then
-   * ignored. A cut inside the text leaves room for two of the font's '…'
-   * between the fades, unless `gap` is set to something other than 'dots';
-   * `justify` may widen it by up to `maxGap`. Default null: draw the ellipsis.
+   * Fade the text into each cut instead of drawing an ellipsis: `fade()`
+   * from `floating-ellipsis/fade`. A cut takes no room: the text either side
+   * of it meets, what shows before it fading out and what shows after it
+   * fading in, each over one '…' (or the length given). `ellipsis` and
+   * `gap` are then ignored, and `justify` only spreads the letters
+   * ('spread'). Default null: draw the ellipsis.
    */
   fade?: Fade | null;
   /**
@@ -231,8 +231,8 @@ export interface GlyphMode {
 
 /** What the `fade` option takes: made by `fade()` from `floating-ellipsis/fade`. */
 export interface Fade {
-  /** How far the text fades either side of a cut: px, or a string like '2em'. */
-  length: Length;
+  /** How far the text fades either side of a cut: px, or a string like '2em'; null for as wide as the font's '…'. */
+  length: Length | null;
   /**
    * The masks for text with `before.length` cuts, each fading over `length`
    * px: `before[j]` and `after[j]` are the widths of the pieces either side

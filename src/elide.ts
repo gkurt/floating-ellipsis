@@ -62,17 +62,7 @@ import {
   readMarkup,
   speak,
 } from './markup.ts';
-import {
-  type GapPlan,
-  type GapTargets,
-  type GlyphMetrics,
-  type Typeset,
-  glyphIn,
-  planGap,
-  resolveGap,
-  targetAt,
-  typesetOf,
-} from './metrics.ts';
+import { type GapPlan, type GlyphMetrics, type Typeset, glyphIn, planGap, resolveGap, typesetOf } from './metrics.ts';
 import {
   type AutoSizeSlot,
   type ChangeReason,
@@ -825,9 +815,7 @@ export class Elide {
    */
   #placed(run: Run): Layout {
     const g = this.#g;
-    const spacing = this.#spacing(run);
-    const { group } = spacing;
-    const target = spacing.inside ?? spacing.target;
+    const { group, target } = this.#spacing(run);
     const kerns = kerningOf(g, run);
     const { sums, left, right } = run;
     const size = typeof target === 'number' ? group.left + group.right + 2 * target : group.advance;
@@ -1043,27 +1031,23 @@ export class Elide {
    */
   #worthCutting(run: Run, hidden: Range[]): Range[] {
     if (hidden.length === 0 || (!run.marks && !this.#joins[0]?.ellipsis.isConnected)) return hidden;
-    const spacing = this.#spacing(run);
-    const { group } = spacing;
+    const { group, target } = this.#spacing(run);
     return hidden.filter(([s, e]) => {
       const width = run.sums[e]! - run.sums[s]!;
-      const plan = planGap(this.#neighbour(run, s - 1), group, this.#neighbour(run, e), targetAt(spacing, s, e, this.#g.length));
+      const plan = planGap(this.#neighbour(run, s - 1), group, this.#neighbour(run, e), target);
       return width > plan.marginLeft + group.advance + plan.marginRight;
     });
   }
 
   /**
    * The ellipsis' marks as one glyph, and the gap wanted on each side of it.
-   * A fade inside the text leaves room for two ellipses (the font's '…'),
-   * unless `gap` says otherwise.
+   * A faded cut takes no room: the letters either side meet, faded.
    */
-  #spacing(run: Run): GapTargets & { group: GlyphMetrics } {
+  #spacing(run: Run) {
     const layout = this.#markLayout(run);
-    const { gap, fade } = this.#settings;
     // An ellipsis on cells has its room inside it (see `MarkStyle.cells`).
-    const target = layout.cells > 0 ? 'none' : resolveGap(gap, layout.fontSize, () => layout.rhythm);
-    const group = groupMetrics(layout, layout.inner);
-    return fade && gap === 'dots' ? { group, target, inside: glyphIn(run, '…').advance } : { group, target };
+    const target = layout.cells > 0 || this.#settings.fade ? 'none' : resolveGap(this.#settings.gap, layout.fontSize, () => layout.rhythm);
+    return { group: groupMetrics(layout, layout.inner), target };
   }
 
   /**
@@ -1324,7 +1308,7 @@ export class Elide {
     };
     const joins = this.#joins.slice(0, m);
     return fade.masks(
-      toPx(fade.length, run.fontSize),
+      fade.length === null ? glyphIn(run, '…').advance : toPx(fade.length, run.fontSize),
       joins.map((j) => width(j.before)),
       joins.map((j) => width(j.after)),
       run.rtl,
@@ -1405,9 +1389,8 @@ export class Elide {
   /** The gaps `render` plans around each ellipsis for `hidden`. */
   #plan(run: Run, hidden: readonly Range[]): GapPlan[] {
     if (hidden.length === 0) return [];
-    const spacing = this.#spacing(run);
-    const n = this.#g.length;
-    return hidden.map(([s, e]) => planGap(this.#neighbour(run, s - 1), spacing.group, this.#neighbour(run, e), targetAt(spacing, s, e, n)));
+    const { group, target } = this.#spacing(run);
+    return hidden.map(([s, e]) => planGap(this.#neighbour(run, s - 1), group, this.#neighbour(run, e), target));
   }
 
   /**
@@ -1419,14 +1402,13 @@ export class Elide {
       end === null ? lineBoxes(this.#lineParts(), run.scale) : [{ top: 0, bottom: 0, left: run.left, right: end }];
     const marks = run.marks!;
     return {
-      // An ellipsis on cells keeps its width, so the text after it keeps to them.
-      mode: marks.cells > 0 ? false : this.#settings.justify,
+      // An ellipsis on cells keeps its width, so the text after it keeps to
+      // them; a faded cut keeps none, so nothing opens it up but spreading the letters.
+      mode: marks.cells > 0 || (this.#settings.fade && this.#settings.justify !== 'spread') ? false : this.#settings.justify,
       repeat: repeatRatio(this.#settings.repeat),
-      // One set like a word may always have a word space, and a fade's gaps may grow by `maxGap` past their room.
+      // One set like a word may always have a word space.
       maxGap:
-        this.#settings.maxGap === null
-          ? null
-          : Math.max(toPx(this.#settings.maxGap, marks.fontSize), marks.word ? (marks.rhythm ?? 0) : 0) + (this.#spacing(run).inside ?? 0),
+        this.#settings.maxGap === null ? null : Math.max(toPx(this.#settings.maxGap, marks.fontSize), marks.word ? (marks.rhythm ?? 0) : 0),
       lines,
       // Truncated, lines break one after another (see `greedy`).
       sure: (!wraps(this.#settings.lines) && WRAP_MODE) || !run.rebreaks || this.#ungreedy !== null,

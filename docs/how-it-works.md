@@ -249,13 +249,15 @@ does: it lays out and paints as a screen of that density.
 
 ## Fades
 
-With `fade`, nothing is drawn in a cut (as with `ellipsis: ''`): the cut is
-searched for, spaced and justified as one with no marks. A cut with text on
-both sides wants room for two of the font's `…` (`gap: 'dots'` there is one
-`…` advance each side, the ink gap target `inside` of `GapTargets`, which the
-predictor and the search plan with too), so it can't read as a word space;
-`maxGap` caps only what justifying adds to that. A cut at either end has
-nothing beyond it, so it keeps the usual gap and the text ends near the edge.
+With `fade`, nothing is drawn in a cut, and it takes no room: the ink gap
+target is `'none'`, so the ellipsis is an empty box with no margins and the
+letters either side sit as if they were neighbours (with `trim`, the space
+between words that met at the cut is dropped). The search, the predictor and
+`worthCutting` all plan with that zero width, so any hidden text saves room.
+`justify` would open the cut up to end the line flush, so only `'spread'`
+applies (it spaces the letters, not the cut); otherwise the room left stays at
+the end of the line, where the fade already runs out. Each side fades over
+the font's `…` advance by default, standing in for the ellipsis it replaces.
 Once rendered, `mask-image` gradients fade the text into it. Text is never moved
 for a fade, so it costs no layout. The fade spans two elements on each side
 of a cut: the piece kept beside the ellipsis in its join, and the visible

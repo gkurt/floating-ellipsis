@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fade } from '#src/fade.ts';
 import type { Elide } from '#src/index.ts';
 import { fontOf, measure } from '#src/metrics.ts';
-import { FONTS, PROSE, box, expectConsistent, expectFits, expectFlush, make, sweep } from './helpers.ts';
+import { FONTS, PROSE, box, expectConsistent, expectFits, make, sweep } from './helpers.ts';
 
 const alphaOf = (color: string) => {
   if (color === 'transparent') return 0;
@@ -67,27 +67,25 @@ describe.each(FONTS)('fade, in %s', (font) => {
       }
     }
   });
-  it('leaves two ellipses of room in a cut inside the text, ending lines flush', () => {
-    const t = make(box(PROSE, `font:${font}`), { fade: fade('2em'), position: 'middle' });
-    const cs = getComputedStyle(t.element);
-    const two = 2 * measure(fontOf(cs), '…').advance;
-    const most = two + 2 * 0.75 * parseFloat(cs.fontSize);
+  it.each(['middle', 'end'] as const)('takes no room in a cut at the %s: the letters either side meet', (position) => {
+    const t = make(box(PROSE, `font:${font}`), { fade: fade(), position, justify: 'dots', gap: '1em' });
     for (const w of sweep(t, 140, 420, 11)) {
       expectFits(t);
-      expectFlush(t);
-      const join = t.ellipsisElement.parentElement!;
-      const room =
-        join.querySelector('[data-fp-after]')!.getBoundingClientRect().left - beforeOf(t.ellipsisElement).getBoundingClientRect().right;
-      // (Box to box: the glyphs' side bearings are within a pixel or so.)
-      expect(room, `${w}px`).toBeGreaterThan(two - 2);
-      expect(room, `${w}px`).toBeLessThan(most + 2);
+      const e = t.ellipsisElement;
+      expect(e.getBoundingClientRect().width, `${w}px`).toBeLessThan(0.01);
+      expect(e.style.marginLeft, `${w}px`).toBe('');
+      expect(e.style.marginRight, `${w}px`).toBe('');
+      if (position === 'end') continue;
+      const join = e.parentElement!;
+      const after = join.querySelector('[data-fp-after]')!.getBoundingClientRect();
+      expect(after.left - beforeOf(e).getBoundingClientRect().right, `${w}px`).toBeCloseTo(0, 1);
     }
   });
 
-  it('keeps a cut at the end close to the text', () => {
-    const t = make(box(PROSE, `font:${font}`), { fade: fade('2em'), justify: false });
-    const margin = parseFloat(t.ellipsisElement.style.marginLeft || '0');
-    expect(margin).toBeLessThan(0.5 * parseFloat(getComputedStyle(t.element).fontSize));
+  it("fades each side over the font's '…' by default", () => {
+    const t = make(box(PROSE, `font:${font}`), { fade: fade(), position: 'middle' });
+    const ellipsis = measure(fontOf(getComputedStyle(t.element)), '…').advance;
+    for (const w of sweep(t, 140, 420, 23)) expect(fadedBefore(t, 0), `${w}px`).toBeCloseTo(ellipsis, -0.5);
   });
 });
 

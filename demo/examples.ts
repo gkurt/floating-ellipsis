@@ -1,4 +1,5 @@
 import { dateForms } from '#src/dates.ts';
+import { fade } from '#src/fade.ts';
 import { type Elide, type ElideOptions, type Keep, separators, words } from '#src/index.ts';
 import type { InputOptions, TextareaOptions } from '#src/input.ts';
 import { list, split } from '#src/list.ts';
@@ -343,6 +344,18 @@ export const markRows: (Row & { lang?: string })[] = [
   { label: "'…', 2 lines", text: chinese, lang: 'zh', baseline: true, options: { position: 'middle', lines: 2, ellipsis: '…' } },
   { label: "'auto', 2 lines", text: chinese, lang: 'zh', options: { position: 'middle', lines: 2, ellipsis: 'auto' } },
   { label: "'auto', 1 line", text: japanese, lang: 'ja', options: { ellipsis: 'auto' } },
+];
+
+const lighthouse = 'The keeper climbed the hundred steps each evening to light the lamp before the fog came in over the harbour.';
+
+/** Text that fades into its cuts instead of ending in dots: at the end, in the middle, in two places, and on two lines. */
+export const fadeRows: Row[] = [
+  { label: "'…'", text: lighthouse, baseline: true, options: {} },
+  { label: 'fade()', text: lighthouse, options: { fade: fade() } },
+  { label: "fade(), 'middle'", text: lighthouse, options: { position: 'middle', fade: fade() } },
+  { label: "fade('2em'), 'middle'", text: lighthouse, options: { position: 'middle', fade: fade('2em') } },
+  { label: 'fade(), 2 cuts', text: lighthouse, options: { position: [0.3, 0.7], fade: fade() } },
+  { label: 'fade(), 2 lines', text: lighthouse, options: { position: 'middle', lines: 2, fade: fade() } },
 ];
 
 const due = dateForms(new Date(2026, 9, 14, 15, 30), { locale: 'en-US', time: true });
