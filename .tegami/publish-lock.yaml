@@ -1,10 +1,10 @@
 core:changelogs:
-  - content: "---\npackages:\n  floating-ellipsis:\n    type: minor\n---\n\n### `<Elided>` takes its text as children, inline elements and icons kept\n"
-    filename: elided-children.md
+  - content: "---\npackages:\n  floating-ellipsis:\n    type: minor\n---\n\n### `fade` fades the text into each cut instead of drawing an ellipsis\n"
+    filename: fade.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - elided-children.md
+      - fade.md
     id: npm:floating-ellipsis
     updated: true
   - id: npm:floating-ellipsis-next-example
