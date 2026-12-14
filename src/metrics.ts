@@ -116,6 +116,17 @@ export function inkGap(a: GlyphMetrics, b: GlyphMetrics): number {
   return a.advance - a.right - b.left;
 }
 
+/** The gap targets of an ellipsis: on its sides, and (if it differs) for one with text on both sides. */
+export interface GapTargets {
+  target: number | 'natural' | 'none';
+  /** With `fade`, a cut inside the text leaves room for two ellipses: this on each side. */
+  inside?: number;
+}
+
+/** The gap target on the sides of cut `[s, e)` in text of `n` graphemes. */
+export const targetAt = ({ target, inside }: GapTargets, s: number, e: number, n: number): number | 'natural' | 'none' =>
+  inside !== undefined && s > 0 && e < n ? inside : target;
+
 /**
  * Margins that make the ink gap on both sides of the ellipsis equal to the
  * target. `before`/`after` are the glyphs touching the ellipsis (null when

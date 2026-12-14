@@ -135,14 +135,15 @@ export function enclosed(style: EllipsisStyle): style is string {
 const marksOf = (text: string): string[] => (enclosed(text) ? [text] : graphemes(text));
 
 /**
- * The marks actually drawn. `'auto'` is decided by the text (`cjk`). Then
+ * The marks actually drawn: none with `fade`. `'auto'` is decided by the text (`cjk`). Then
  * `justify: 'dots'` and `repeat` need separate marks, so a single glyph like
  * '…' is redrawn as dots sized and placed like its own.
  */
 export function markStyleFor(
-  settings: { ellipsis: EllipsisStyle; justify: unknown; repeat: boolean | number; lines: number | 'fit' },
+  settings: { ellipsis: EllipsisStyle; fade?: unknown; justify: unknown; repeat: boolean | number; lines: number | 'fit' },
   cjk = false,
 ): EllipsisStyle {
+  if (settings.fade != null) return '';
   const e = settings.ellipsis === 'auto' ? autoStyle(cjk, wraps(settings.lines)) : settings.ellipsis;
   const split = settings.justify === 'dots' || repeatRatio(settings.repeat) > 0;
   // (One code unit is one grapheme: '…' needn't be segmented.)

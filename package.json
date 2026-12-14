@@ -107,6 +107,13 @@
       },
       "source": "./src/autosize.ts"
     },
+    "./fade": {
+      "import": {
+        "types": "./dist/fade.d.ts",
+        "default": "./dist/fade.js"
+      },
+      "source": "./src/fade.ts"
+    },
     "./transitions": {
       "import": {
         "types": "./dist/transitions.d.ts",

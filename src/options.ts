@@ -49,6 +49,15 @@ export interface ElideOptions {
    */
   ellipsis?: EllipsisStyle;
   /**
+   * Fade the text into each cut instead of drawing an ellipsis: `fade(length)`
+   * from `floating-ellipsis/fade`. What shows before a cut fades out over
+   * that length, and what shows after it fades in. `ellipsis` is then
+   * ignored. A cut inside the text leaves room for two of the font's '…'
+   * between the fades, unless `gap` is set to something other than 'dots';
+   * `justify` may widen it by up to `maxGap`. Default null: draw the ellipsis.
+   */
+  fade?: Fade | null;
+  /**
    * Ink gap on both sides of the ellipsis:
    * - 'dots' (default): same as the space between the ellipsis' own marks
    * - 'natural': average of the font's natural gaps, so the total width is kept
@@ -179,6 +188,7 @@ export const DEFAULTS: Settings = {
   position: 'end',
   keep: null,
   ellipsis: '…',
+  fade: null,
   gap: 'dots',
   justify: 'dots',
   repeat: false,
@@ -217,6 +227,27 @@ export interface GlyphMode {
   ): void;
   /** Give the glyph elements of graphemes in `ranges` `attribute`, and take it from the rest. */
   mark(glyphs: readonly HTMLElement[], attribute: string, ranges: readonly Range[]): void;
+}
+
+/** What the `fade` option takes: made by `fade()` from `floating-ellipsis/fade`. */
+export interface Fade {
+  /** How far the text fades either side of a cut: px, or a string like '2em'. */
+  length: Length;
+  /**
+   * The masks for text with `before.length` cuts, each fading over `length`
+   * px: `before[j]` and `after[j]` are the widths of the pieces either side
+   * of cut `j`. Gradients run right to left with `rtl`.
+   */
+  masks(length: number, before: readonly number[], after: readonly number[], rtl: boolean): FadeMasks;
+}
+
+/** The masks of a faded cut's pieces (see `Fade`), '' for none. */
+export interface FadeMasks {
+  /** Per visible run (one more than there are cuts). */
+  runs: string[];
+  /** Per cut: the piece kept before it, and the piece kept after it. */
+  before: string[];
+  after: string[];
 }
 
 /** What the `suffix` option takes: made by `suffix()` from `floating-ellipsis/suffix`. */

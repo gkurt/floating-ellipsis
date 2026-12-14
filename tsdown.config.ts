@@ -11,6 +11,7 @@ export default defineConfig({
     'src/dates.ts',
     'src/input.ts',
     'src/autosize.ts',
+    'src/fade.ts',
     'src/transitions.ts',
     'src/tooltip.ts',
     'src/text.ts',

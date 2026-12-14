@@ -6,6 +6,7 @@ import { autoSize } from 'floating-ellipsis/autosize';
 import { type ElideChange, onChange } from 'floating-ellipsis/changes';
 import { dateForms } from 'floating-ellipsis/dates';
 import { define } from 'floating-ellipsis/element';
+import { fade } from 'floating-ellipsis/fade';
 import { ellipsisRect, graphemeRect } from 'floating-ellipsis/geometry';
 import { glyph, glyphs } from 'floating-ellipsis/glyphs';
 import { type ElidedInput, elideInput } from 'floating-ellipsis/input';
@@ -24,7 +25,7 @@ const options: ElideOptions = { position: 'middle', keep: /\.[^.]+$/, snap: sepa
 const t: Elide = elide(el, options);
 const state: ElideState = t.state;
 const shown: number = state.length;
-t.update({ position: ['30%', '70%'], snap: words(), suffix: suffix('Read more', { show: 'truncated' }), glyphs });
+t.update({ position: ['30%', '70%'], snap: words(), suffix: suffix('Read more', { show: 'truncated' }), glyphs, fade: fade('2em') });
 
 const stop: () => void = onChange(t, (change: ElideChange) => void change);
 const rect: DOMRect | null = ellipsisRect(t) ?? graphemeRect(t, 0);

@@ -11,9 +11,9 @@
  * that turns kerning off) shows when the cut it picked is measured.
  */
 import type { Range } from './cut.ts';
-import { type GlyphMetrics, type Typeset, glyphIn, kerning, planGap } from './metrics.ts';
+import { type GapTargets, type GlyphMetrics, type Typeset, glyphIn, kerning, planGap, targetAt } from './metrics.ts';
 
-export interface WidthModel {
+export interface WidthModel extends GapTargets {
   /** Running total of advances: `sums[i]` is the width of graphemes [0, i). */
   sums: ArrayLike<number>;
   /**
@@ -23,17 +23,16 @@ export interface WidthModel {
   kerns: ArrayLike<number>;
   /** The glyph at `i` beside an ellipsis, or null for none (or whitespace). */
   neighbour: (i: number) => GlyphMetrics | null;
-  /** The whole ellipsis, and the gap target on its sides. */
+  /** The whole ellipsis (the gap targets on its sides are `GapTargets`'). */
   group: GlyphMetrics;
-  target: number | 'natural' | 'none';
 }
 
 /** The width of the text with `cut` hidden, each cut replaced by an ellipsis with its planned gaps. */
 export function cutWidth(model: WidthModel, n: number, cut: readonly Range[]): number {
-  const { sums, kerns, neighbour, group, target } = model;
+  const { sums, kerns, neighbour, group } = model;
   let width = sums[n]! + kerns[n]!;
   for (const [s, e] of cut) {
-    const plan = planGap(neighbour(s - 1), group, neighbour(e), target);
+    const plan = planGap(neighbour(s - 1), group, neighbour(e), targetAt(model, s, e, n));
     // The pairs that lose a grapheme to the cut, the ones either side of it among them.
     const kerning = kerns[Math.min(n, e + 1)]! - kerns[Math.max(0, s)]!;
     width += plan.marginLeft + group.advance + plan.marginRight - (sums[e]! - sums[s]!) - kerning;

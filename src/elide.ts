@@ -62,12 +62,23 @@ import {
   readMarkup,
   speak,
 } from './markup.ts';
-import { type GapPlan, type GlyphMetrics, type Typeset, glyphIn, planGap, resolveGap, typesetOf } from './metrics.ts';
+import {
+  type GapPlan,
+  type GapTargets,
+  type GlyphMetrics,
+  type Typeset,
+  glyphIn,
+  planGap,
+  resolveGap,
+  targetAt,
+  typesetOf,
+} from './metrics.ts';
 import {
   type AutoSizeSlot,
   type ChangeReason,
   type ElideOptions,
   type ElideState,
+  type FadeMasks,
   type GapInfo,
   type Settings,
   type SuffixSlot,
@@ -113,6 +124,8 @@ export interface Run extends Typeset {
   /** The bottom border and padding, and the line height in px (null for `normal`): where lines fit with `lines: 'fit'`. */
   inset: number;
   lineHeight: number | null;
+  /** The text runs right to left. */
+  rtl: boolean;
 }
 
 /** How the rendered text lies: whether it fits, on how many lines, and where it ends. */
@@ -239,6 +252,9 @@ const rooms = new Map<Element, Elide>();
 const ROOM = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;max-height:inherit';
 const ROOM_INSIDE = 'display:block;height:1000000px;max-height:inherit';
 
+/** The mask each piece was last given (see `fade`): the browser reads it back rewritten. */
+const painted = new WeakMap<HTMLElement, string>();
+
 export class Elide {
   readonly element: HTMLElement;
 
@@ -290,6 +306,8 @@ export class Elide {
   /** What to keep in sight for now, as if kept: what find in page found, or a focused link the cut hid. */
   #sought: { range: Range; by: 'find' | 'focus' } | null = null;
   #revealed = false;
+  /** The masks fading the text into its cuts (see `fade`), or null. */
+  #faded: FadeMasks | null = null;
   /** The element (in the original) of the focused link in the screen-reader copy. */
   #focused: Element | null = null;
   #layout: Layout = layoutFor(0, ['end']);
@@ -577,7 +595,8 @@ export class Elide {
     this.#settings = { ...before, ...defined(rest) };
     const s = this.#settings;
     const restyled =
-      (s.ellipsis !== before.ellipsis || s.justify !== before.justify || s.repeat !== before.repeat) && this.#markStyle() !== this.#style;
+      (s.ellipsis !== before.ellipsis || s.fade !== before.fade || s.justify !== before.justify || s.repeat !== before.repeat) &&
+      this.#markStyle() !== this.#style;
     if (restyled || wraps(s.lines) !== wraps(before.lines)) this.#restyle();
     if (s.observe !== before.observe) this.#observe(s.observe);
     if (s.lines !== before.lines) this.#bias = null;
@@ -806,7 +825,9 @@ export class Elide {
    */
   #placed(run: Run): Layout {
     const g = this.#g;
-    const { group, target } = this.#spacing(run);
+    const spacing = this.#spacing(run);
+    const { group } = spacing;
+    const target = spacing.inside ?? spacing.target;
     const kerns = kerningOf(g, run);
     const { sums, left, right } = run;
     const size = typeof target === 'number' ? group.left + group.right + 2 * target : group.advance;
@@ -967,6 +988,7 @@ export class Elide {
         this.#ungreedy !== null || /balance|pretty/.test(cs.getPropertyValue('text-wrap-style') || cs.getPropertyValue('text-wrap')),
       inset: parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom),
       lineHeight: cs.lineHeight.endsWith('px') ? parseFloat(cs.lineHeight) : null,
+      rtl: cs.direction === 'rtl',
     };
   }
 
@@ -1021,20 +1043,27 @@ export class Elide {
    */
   #worthCutting(run: Run, hidden: Range[]): Range[] {
     if (hidden.length === 0 || (!run.marks && !this.#joins[0]?.ellipsis.isConnected)) return hidden;
-    const { group, target } = this.#spacing(run);
+    const spacing = this.#spacing(run);
+    const { group } = spacing;
     return hidden.filter(([s, e]) => {
       const width = run.sums[e]! - run.sums[s]!;
-      const plan = planGap(this.#neighbour(run, s - 1), group, this.#neighbour(run, e), target);
+      const plan = planGap(this.#neighbour(run, s - 1), group, this.#neighbour(run, e), targetAt(spacing, s, e, this.#g.length));
       return width > plan.marginLeft + group.advance + plan.marginRight;
     });
   }
 
-  /** The ellipsis' marks as one glyph, and the gap wanted on each side of it. */
-  #spacing(run: Run) {
+  /**
+   * The ellipsis' marks as one glyph, and the gap wanted on each side of it.
+   * A fade inside the text leaves room for two ellipses (the font's '…'),
+   * unless `gap` says otherwise.
+   */
+  #spacing(run: Run): GapTargets & { group: GlyphMetrics } {
     const layout = this.#markLayout(run);
+    const { gap, fade } = this.#settings;
     // An ellipsis on cells has its room inside it (see `MarkStyle.cells`).
-    const target = layout.cells > 0 ? 'none' : resolveGap(this.#settings.gap, layout.fontSize, () => layout.rhythm);
-    return { group: groupMetrics(layout, layout.inner), target };
+    const target = layout.cells > 0 ? 'none' : resolveGap(gap, layout.fontSize, () => layout.rhythm);
+    const group = groupMetrics(layout, layout.inner);
+    return fade && gap === 'dots' ? { group, target, inside: glyphIn(run, '…').advance } : { group, target };
   }
 
   /**
@@ -1215,6 +1244,7 @@ export class Elide {
   #reveal(on: boolean, hidden: readonly Range[] = this.#cut) {
     if (on) this.#catchUp();
     this.#revealed = on;
+    this.#fade();
     // All of the text shows: every part in its long form too.
     if (on && this.#short.length > 0) {
       this.#short = [];
@@ -1257,6 +1287,7 @@ export class Elide {
     this.#fill(first.after, 0, 0);
     this.#suffixFor([]);
     this.#greedy(false);
+    this.#fade(null);
   }
 
   /**
@@ -1280,6 +1311,41 @@ export class Elide {
     first.el.style.position = 'absolute';
     this.#suffixFor([]);
     this.#greedy(false);
+    this.#fade(null);
+  }
+
+  /** The masks `fade` puts on the pieces as `pieces` lay out `m` cuts, sized from the glyph widths; null for none. */
+  #fadesFor(run: Run, pieces: readonly Piece[], m: number): FadeMasks | null {
+    const fade = this.#settings.fade;
+    if (!fade || m === 0) return null;
+    const width = (el: HTMLElement) => {
+      const range = pieces.find((p) => p.el === el)?.range;
+      return range ? run.sums[range[1]]! - run.sums[range[0]]! : 0;
+    };
+    const joins = this.#joins.slice(0, m);
+    return fade.masks(
+      toPx(fade.length, run.fontSize),
+      joins.map((j) => width(j.before)),
+      joins.map((j) => width(j.after)),
+      run.rtl,
+    );
+  }
+
+  /** Put `masks` on the pieces, and take any off the rest: all of them while expanded. Writes only what changed. */
+  #fade(masks: FadeMasks | null = this.#faded) {
+    if (!masks && !this.#faded) return;
+    this.#faded = masks;
+    const on = this.#revealed ? null : masks;
+    const paint = (el: HTMLElement, mask = '') => {
+      if ((painted.get(el) ?? '') === mask) return;
+      el.style.maskImage = mask;
+      painted.set(el, mask);
+    };
+    this.#joins.forEach((j, i) => {
+      paint(j.before, on?.before[i]);
+      paint(j.after, on?.after[i]);
+    });
+    this.#runs.forEach((el, r) => paint(el, on?.runs[r]));
   }
 
   /**
@@ -1317,7 +1383,9 @@ export class Elide {
     this.#suffixFor(hidden);
     // (Once on, it hides what the page says: it stays on while truncated.)
     if (run.rebreaks || this.#ungreedy !== null) this.#greedy(true);
-    for (const { el, range, shown } of this.#layoutOf(hidden)) this.#fill(el, range[0], range[1], shown);
+    const pieces = this.#layoutOf(hidden);
+    for (const { el, range, shown } of pieces) this.#fill(el, range[0], range[1], shown);
+    this.#fade(this.#fadesFor(run, pieces, m));
     if (by > 0) this.#tighten(run, by);
 
     const layout = this.#markLayout(run);
@@ -1337,8 +1405,9 @@ export class Elide {
   /** The gaps `render` plans around each ellipsis for `hidden`. */
   #plan(run: Run, hidden: readonly Range[]): GapPlan[] {
     if (hidden.length === 0) return [];
-    const { group, target } = this.#spacing(run);
-    return hidden.map(([s, e]) => planGap(this.#neighbour(run, s - 1), group, this.#neighbour(run, e), target));
+    const spacing = this.#spacing(run);
+    const n = this.#g.length;
+    return hidden.map(([s, e]) => planGap(this.#neighbour(run, s - 1), spacing.group, this.#neighbour(run, e), targetAt(spacing, s, e, n)));
   }
 
   /**
@@ -1353,9 +1422,11 @@ export class Elide {
       // An ellipsis on cells keeps its width, so the text after it keeps to them.
       mode: marks.cells > 0 ? false : this.#settings.justify,
       repeat: repeatRatio(this.#settings.repeat),
-      // One set like a word may always have a word space.
+      // One set like a word may always have a word space, and a fade's gaps may grow by `maxGap` past their room.
       maxGap:
-        this.#settings.maxGap === null ? null : Math.max(toPx(this.#settings.maxGap, marks.fontSize), marks.word ? (marks.rhythm ?? 0) : 0),
+        this.#settings.maxGap === null
+          ? null
+          : Math.max(toPx(this.#settings.maxGap, marks.fontSize), marks.word ? (marks.rhythm ?? 0) : 0) + (this.#spacing(run).inside ?? 0),
       lines,
       // Truncated, lines break one after another (see `greedy`).
       sure: (!wraps(this.#settings.lines) && WRAP_MODE) || !run.rebreaks || this.#ungreedy !== null,
@@ -1985,6 +2056,12 @@ export class Elide {
             this.#showAll();
           }
           plans = this.#plan(run, hidden);
+          // What shows may have been faded otherwise: for other settings, or another font size.
+          const masks = this.#fadesFor(run, this.#layoutOf(hidden), hidden.length);
+          if (masks || this.#faded) {
+            yield* phase.write();
+            this.#fade(masks);
+          }
         } else {
           yield* phase.write();
           if (expected === null) holdStill();

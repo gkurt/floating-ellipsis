@@ -247,6 +247,29 @@ pixels instead, so screenshots taken with it still show uneven dots. Launch
 Chromium with `--force-device-scale-factor` instead, as `scripts/video.ts`
 does: it lays out and paints as a screen of that density.
 
+## Fades
+
+With `fade`, nothing is drawn in a cut (as with `ellipsis: ''`): the cut is
+searched for, spaced and justified as one with no marks. A cut with text on
+both sides wants room for two of the font's `…` (`gap: 'dots'` there is one
+`…` advance each side, the ink gap target `inside` of `GapTargets`, which the
+predictor and the search plan with too), so it can't read as a word space;
+`maxGap` caps only what justifying adds to that. A cut at either end has
+nothing beyond it, so it keeps the usual gap and the text ends near the edge.
+Once rendered, `mask-image` gradients fade the text into it. Text is never moved
+for a fade, so it costs no layout. The fade spans two elements on each side
+of a cut: the piece kept beside the ellipsis in its join, and the visible
+run beyond it. The gradients are sized from the glyph widths the pass
+already has, not read back from layout, so the piece's gradient ends at the
+alpha the run's begins with. The gradients come from the `Fade` object
+(`fade.ts`, its own entry), so pages without fades don't carry them; a run is an inline element that may
+wrap, and a mask on one is laid out as if its fragments were on one line, so
+`calc(100% - …)` reaches back from its end on the last of them. A run between
+two cuts takes at most half of its width for each fade. A cut that stays
+while the settings or font size change gets its masks again without being
+rendered. They come off while the text is expanded. Gradients run right to
+left in right-to-left text.
+
 ## Dots in brackets
 
 A string ellipsis is a mark per character, so `justify: 'dots'` would space

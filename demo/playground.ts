@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { createDialKit, createDialRoot } from 'dialkit/vanilla';
 import 'dialkit/vanilla/styles.css';
+import { fade as fadeBy } from '#src/fade.ts';
 import { ellipsisInk, markInks } from '#src/geometry.ts';
 import { glyphs } from '#src/glyphs.ts';
 import { type Elide, type ElideOptions, type EllipsisStyle, type Gap, elide, words } from '#src/index.ts';
@@ -138,6 +139,7 @@ const ellipsisDials = createDialKit('Ellipsis', {
     default: 'glyph',
   },
   dots: [3, 0, 7, 1],
+  fade: [0, 0, 6, 0.25],
   gap: { type: 'select', options: ['dots', 'natural', 'none'], default: 'dots' },
   justify: { type: 'select', options: ['dots', 'ellipsis', 'spread', 'off'], default: 'dots' },
   repeat: [0, 0, 1, 0.05],
@@ -145,7 +147,7 @@ const ellipsisDials = createDialKit('Ellipsis', {
 
 function update() {
   const { text, position, lines, keep, context, truncateAt, numbers, tighten, tightenCuts } = textDials.values;
-  const { style, dots, gap, justify, repeat } = ellipsisDials.values;
+  const { style, dots, fade, gap, justify, repeat } = ellipsisDials.values;
   hero.update({
     text,
     position,
@@ -155,6 +157,7 @@ function update() {
     tighten: `${tighten}em`,
     tightenCuts,
     ellipsis: ellipsisStyle(style, dots),
+    fade: fade > 0 ? fadeBy(`${fade}em`) : null,
     gap: gap as Gap,
     justify: justify === 'off' ? false : (justify as ElideOptions['justify']),
     repeat,
