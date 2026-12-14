@@ -1,3 +1,7 @@
+## floating-ellipsis@1.5.0
+
+### `fade` fades the text into each cut instead of drawing an ellipsis
+
 ## floating-ellipsis@1.4.0
 
 ### `<Elided>` takes its text as children, inline elements and icons kept
